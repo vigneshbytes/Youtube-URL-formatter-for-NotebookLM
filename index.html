@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NotebookLM YT Formatter</title>
+    <style>
+        /* =========================================
+           CSS Variables & Theming Tokens
+           ========================================= */
+        :root {
+            /* Light Mode Tokens */
+            --bg-primary-light: #f7f7f8;
+            --bg-surface-light: #ffffff;
+            --text-primary-light: #1a1a1a;
+            --text-secondary-light: #555555;
+            --accent-color-light: #5e35b1;
+            --accent-hover-light: #4527a0;
+            --border-color-light: #e0e0e0;
+        }
+
+        html[data-theme="dark"] {
+            /* Dark Mode Tokens (Default) */
+            --bg-primary: #121212;
+            --bg-surface: #1e1e1e;
+            --text-primary: #e0e0e0;
+            --text-secondary: #a0a0a0;
+            --accent-color: #7e57c2;
+            --accent-hover: #9575cd;
+            --border-color: #333333;
+            --success-color: #43a047;
+            --code-bg: #0d0d0d;
+        }
+
+        html[data-theme="light"] {
+            /* Mapping Light tokens to standard variables */
+            --bg-primary: var(--bg-primary-light);
+            --bg-surface: var(--bg-surface-light);
+            --text-primary: var(--text-primary-light);
+            --text-secondary: var(--text-secondary-light);
+            --accent-color: var(--accent-color-light);
+            --accent-hover: var(--accent-hover-light);
+            --border-color: var(--border-color-light);
+            --success-color: #2e7d32;
+            --code-bg: #1a1a1a; /* Kept very dark distinct as per requirements */
+        }
+
+        /* =========================================
+           Reset & Base Styles
+           ========================================= */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        /* =========================================
+           Layout Components
+           ========================================= */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 2rem;
+            position: sticky;
+            top: 0;
+            background-color: var(--bg-surface);
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            z-index: 100;
+        }
+
+        header h1 {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        nav[aria-label="YT playlist URL extractors"] {
+            display: flex;
+            gap: 1rem;
+        }
+
+        nav a {
+            color: var(--accent-color);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        nav a:hover {
+            color: var(--accent-hover);
+            text-decoration: underline;
+        }
+
+        main {
+            width: 100%;
+            max-width: 900px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        p.instruction-text {
+            color: var(--text-secondary);
+            font-size: 1rem;
+        }
+
+        /* =========================================
+           Form & Inputs
+           ========================================= */
+        textarea {
+            width: 100%;
+            min-height: 250px;
+            resize: vertical;
+            background-color: var(--bg-surface);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 1rem;
+            font-family: monospace;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+        }
+
+        textarea:focus {
+            outline: 2px solid var(--accent-color);
+            border-color: transparent;
+        }
+
+        /* =========================================
+           Buttons
+           ========================================= */
+        button {
+            background-color: var(--accent-color);
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            padding: 0.75rem 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            background-color: var(--accent-hover);
+            filter: brightness(1.1);
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        #themeToggle {
+            background-color: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 0.4rem 0.8rem;
+        }
+
+        #themeToggle:hover {
+            background-color: var(--bg-primary);
+        }
+
+        /* =========================================
+           Output Section
+           ========================================= */
+        .output-container {
+            position: relative;
+            background-color: var(--code-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            margin-top: 1rem;
+        }
+
+        .output-container pre {
+            margin: 0;
+            padding: 3rem 1rem 1.5rem 1rem; /* Top padding accommodates absolute copy button */
+            overflow-x: auto;
+            white-space: pre-wrap; /* Prevents harsh horizontal scroll, keeps it readable */
+            color: #e0e0e0; /* Always light text against very dark bg */
+            font-family: monospace;
+            font-size: 0.95rem;
+        }
+
+        #copyBtn {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            padding: 0.4rem 1rem;
+            font-size: 0.85rem;
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+        }
+
+        #copyBtn:not(:disabled):hover {
+            background-color: var(--accent-color);
+            color: #fff;
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            header {
+                flex-direction: column;
+                gap: 1rem;
+                text-align: center;
+            }
+            .header-right {
+                flex-direction: column;
+                gap: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>NotebookLM YT Formatter</h1>
+        <div class="header-right">
+            <nav aria-label="YT playlist URL extractors">
+                <a href="https://www.manastudio.in/youtube-tools/playlist-link-extractor" target="_blank" rel="noopener noreferrer">Primary Extractor</a>
+                <a href="https://www.tunepocket.com/youtube-playlist-to-text-converter/" target="_blank" rel="noopener noreferrer">Secondary Extractor</a>
+            </nav>
+            <button id="themeToggle" aria-label="Toggle Dark/Light Mode">☀️ / 🌙</button>
+        </div>
+    </header>
+
+    <main>
+        <p class="instruction-text">Paste your newline-separated YouTube URLs below to automatically append NotebookLM caption-forcing parameters.</p>
+        
+        <textarea id="urlInput" placeholder="[https://www.youtube.com/watch?v=...](https://www.youtube.com/watch?v=...)&#10;https://youtu.be/..."></textarea>
+        
+        <div class="action-row">
+            <button id="formatBtn">Format URLs</button>
+        </div>
+
+        <div class="output-container">
+            <button id="copyBtn" disabled>Copy</button>
+            <pre><code id="urlOutput"></code></pre>
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // DOM Elements
+            const themeToggle = document.getElementById('themeToggle');
+            const urlInput = document.getElementById('urlInput');
+            const formatBtn = document.getElementById('formatBtn');
+            const copyBtn = document.getElementById('copyBtn');
+            const urlOutput = document.getElementById('urlOutput');
+
+            // Constants
+            const TARGET_SUFFIX = '&hl=en&cc_lang_pref=en&cc_load_policy=1';
+            
+            // Regex to intelligently target the URL part, avoiding Markdown brackets/parenthesis.
+            // This satisfies both plain text URLs and Markdown wrapped formats natively.
+            const URL_REGEX = /(https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)[^\s\]\)]+)/gi;
+
+            // --- Theme Toggle Logic ---
+            themeToggle.addEventListener('click', () => {
+                const htmlTag = document.documentElement;
+                const currentTheme = htmlTag.getAttribute('data-theme');
+                const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+                htmlTag.setAttribute('data-theme', newTheme);
+            });
+
+            // --- Formatting Logic ---
+            formatBtn.addEventListener('click', () => {
+                const rawText = urlInput.value;
+                
+                if (!rawText.trim()) return;
+
+                // Step 2 & 3: Split, trim, and filter completely empty lines
+                const processedLines = rawText
+                    .split(/\r?\n/)
+                    .map(line => line.trim())
+                    .filter(line => line.length > 0)
+                    .map(line => {
+                        // Step 4: Validate and Append
+                        if (line.includes('youtube.com') || line.includes('youtu.be')) {
+                            // By using string replace with a regex group ($1), we cleanly append the suffix
+                            // to the URL itself, preserving Markdown structure seamlessly.
+                            return line.replace(URL_REGEX, `$1${TARGET_SUFFIX}`);
+                        }
+                        // Non-matching lines (like notes) are passed through unaltered
+                        return line;
+                    });
+
+                // Step 5 & 6: Reassembly and DOM Update
+                const finalString = processedLines.join('\n');
+                urlOutput.textContent = finalString;
+                
+                // Enable copy button if output exists
+                copyBtn.disabled = finalString.length === 0;
+            });
+
+            // --- Copy Button Logic ---
+            copyBtn.addEventListener('click', async () => {
+                const textToCopy = urlOutput.textContent;
+                if (!textToCopy) return;
+
+                try {
+                    // Use modern Clipboard API
+                    await navigator.clipboard.writeText(textToCopy);
+                    
+                    // State changes for visual feedback
+                    const originalText = copyBtn.innerText;
+                    
+                    copyBtn.innerText = 'Copied!';
+                    copyBtn.style.backgroundColor = 'var(--success-color)';
+                    copyBtn.style.color = '#ffffff';
+                    copyBtn.style.borderColor = 'transparent';
+
+                    // Revert state exactly after 2000ms
+                    setTimeout(() => {
+                        copyBtn.innerText = originalText;
+                        // Clear inline styles to allow CSS stylesheet to take over again
+                        copyBtn.style.backgroundColor = '';
+                        copyBtn.style.color = '';
+                        copyBtn.style.borderColor = '';
+                    }, 2000);
+                } catch (err) {
+                    console.error('Failed to copy!', err);
+                    alert('Clipboard access denied or failed. Please copy manually.');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
